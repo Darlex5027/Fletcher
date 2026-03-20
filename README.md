@@ -1,3 +1,6 @@
+## Esto es slop de IA no es parte de mi portafolio y solo tiene usos personales
+
+
 # FLETCHER LOG
 
 > *"Not my tempo."*
