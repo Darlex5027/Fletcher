@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Fletcher Log — Registro de entrenamiento y nutrición. Sin excusas." />
+  <meta name="theme-color" content="#0a0a0a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Fletcher Log" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <title>FLETCHER LOG</title>
+</head>
+<body>
+
+  <!-- ===== NAVIGATION ===== -->
+  <nav id="main-nav">
+    <div class="nav-brand">FL</div>
+    <div class="nav-links">
+      <button class="nav-btn active" data-view="dashboard">HOY</button>
+      <button class="nav-btn" data-view="nutrition">COMIDAS</button>
+      <button class="nav-btn" data-view="workout">ENTRENO</button>
+      <button class="nav-btn" data-view="history">HISTORIAL</button>
+    </div>
+    <button id="export-btn" title="Exportar CSV">⬇</button>
+  </nav>
+
+  <!-- ===== VIEWS ===== -->
+  <main id="app">
+
+    <!-- ── DASHBOARD ── -->
+    <section id="view-dashboard" class="view active">
+      <div class="fletcher-quote" id="fletcher-quote">
+        "Not my tempo."
+      </div>
+
+      <div class="date-header" id="today-date"></div>
+
+      <!-- Peso matutino -->
+      <div class="card" id="weight-card">
+        <div class="card-label">PESO MATUTINO</div>
+        <div class="card-value" id="dash-weight">—</div>
+        <button class="inline-btn" id="log-weight-btn">REGISTRAR</button>
+      </div>
+
+      <!-- Macro totales -->
+      <div class="card-grid">
+        <div class="card mini">
+          <div class="card-label">CALORÍAS</div>
+          <div class="card-value mono" id="dash-calories">0</div>
+          <div class="card-sub" id="dash-cal-goal">/ 0 kcal</div>
+        </div>
+        <div class="card mini">
+          <div class="card-label">PROTEÍNA</div>
+          <div class="card-value mono" id="dash-protein">0</div>
+          <div class="card-sub">g</div>
+        </div>
+        <div class="card mini">
+          <div class="card-label">CARBS</div>
+          <div class="card-value mono" id="dash-carbs">0</div>
+          <div class="card-sub">g</div>
+        </div>
+        <div class="card mini">
+          <div class="card-label">GRASAS</div>
+          <div class="card-value mono" id="dash-fats">0</div>
+          <div class="card-sub">g</div>
+        </div>
+      </div>
+
+      <!-- Entrenamiento de hoy -->
+      <div class="card" id="workout-today-card">
+        <div class="card-label">ENTRENAMIENTO HOY</div>
+        <div id="dash-workout-summary" class="workout-summary-list">
+          <span class="muted">Sin registro</span>
+        </div>
+      </div>
+
+      <!-- Vista semana -->
+      <div class="card">
+        <div class="card-label">ESTA SEMANA — CALORÍAS / PROTEÍNA</div>
+        <div id="week-grid" class="week-grid"></div>
+      </div>
+    </section>
+
+    <!-- ── NUTRICIÓN ── -->
+    <section id="view-nutrition" class="view">
+      <div class="view-header">
+        <span class="view-title">REGISTRO DE COMIDAS</span>
+        <input type="date" id="nutrition-date" class="date-picker" />
+      </div>
+
+      <!-- Totales del día -->
+      <div class="totals-bar">
+        <span><span class="mono" id="n-total-cal">0</span> kcal</span>
+        <span><span class="mono" id="n-total-prot">0</span>g P</span>
+        <span><span class="mono" id="n-total-carb">0</span>g C</span>
+        <span><span class="mono" id="n-total-fat">0</span>g G</span>
+      </div>
+
+      <!-- Lista de comidas del día -->
+      <div id="food-log-list" class="log-list"></div>
+
+      <!-- Agregar comida -->
+      <div class="card form-card" id="add-food-form">
+        <div class="card-label">AGREGAR ALIMENTO</div>
+        <div class="form-row">
+          <input type="text" id="food-name" placeholder="Nombre del alimento" class="form-input full" autocomplete="off" />
+        </div>
+        <!-- Autocompletar favoritos -->
+        <div id="food-suggestions" class="suggestions hidden"></div>
+        <div class="form-row two-col">
+          <div class="form-group">
+            <label class="form-label">CANTIDAD (g/u)</label>
+            <div class="stepper">
+              <button class="step-btn" data-field="food-qty" data-delta="-10">−</button>
+              <input type="number" id="food-qty" value="100" min="1" class="form-input center" />
+              <button class="step-btn" data-field="food-qty" data-delta="10">+</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">CALORÍAS</label>
+            <div class="stepper">
+              <button class="step-btn" data-field="food-cal" data-delta="-10">−</button>
+              <input type="number" id="food-cal" value="0" min="0" class="form-input center" />
+              <button class="step-btn" data-field="food-cal" data-delta="10">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-row three-col">
+          <div class="form-group">
+            <label class="form-label">PROTEÍNA (g)</label>
+            <input type="number" id="food-protein" value="0" min="0" class="form-input center" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">CARBS (g)</label>
+            <input type="number" id="food-carbs" value="0" min="0" class="form-input center" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">GRASAS (g)</label>
+            <input type="number" id="food-fats" value="0" min="0" class="form-input center" />
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="food-favorite" />
+            <span>GUARDAR COMO FAVORITO</span>
+          </label>
+        </div>
+        <button id="add-food-btn" class="primary-btn">REGISTRAR ALIMENTO</button>
+      </div>
+
+      <!-- Favoritos -->
+      <div class="card">
+        <div class="card-label">FAVORITOS</div>
+        <div id="favorites-list" class="favorites-list"></div>
+      </div>
+    </section>
+
+    <!-- ── ENTRENAMIENTO ── -->
+    <section id="view-workout" class="view">
+      <div class="view-header">
+        <span class="view-title">REGISTRO DE ENTRENO</span>
+        <input type="date" id="workout-date" class="date-picker" />
+      </div>
+
+      <!-- Tipo de sesión -->
+      <div class="form-row">
+        <select id="workout-session-type" class="form-input full">
+          <option value="">— TIPO DE SESIÓN —</option>
+          <option value="Lower A">Lower A</option>
+          <option value="Lower B">Lower B</option>
+          <option value="Upper Push">Upper Push</option>
+          <option value="Upper Pull">Upper Pull</option>
+          <option value="Full Body">Full Body</option>
+          <option value="Cardio">Cardio</option>
+          <option value="Otro">Otro</option>
+        </select>
+      </div>
+
+      <!-- Lista de ejercicios del día -->
+      <div id="workout-log-list" class="log-list"></div>
+
+      <!-- Agregar ejercicio -->
+      <div class="card form-card">
+        <div class="card-label">AGREGAR EJERCICIO</div>
+        <div class="form-row">
+          <input type="text" id="ex-name" placeholder="Nombre del ejercicio" class="form-input full" autocomplete="off" />
+        </div>
+        <div id="ex-suggestions" class="suggestions hidden"></div>
+        <div class="form-row two-col">
+          <div class="form-group">
+            <label class="form-label">PESO (kg)</label>
+            <div class="stepper">
+              <button class="step-btn" data-field="ex-weight" data-delta="-2.5">−</button>
+              <input type="number" id="ex-weight" value="0" min="0" step="2.5" class="form-input center" />
+              <button class="step-btn" data-field="ex-weight" data-delta="2.5">+</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">REPETICIONES</label>
+            <div class="stepper">
+              <button class="step-btn" data-field="ex-reps" data-delta="-1">−</button>
+              <input type="number" id="ex-reps" value="8" min="1" class="form-input center" />
+              <button class="step-btn" data-field="ex-reps" data-delta="1">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-row two-col">
+          <div class="form-group">
+            <label class="form-label">RIR</label>
+            <select id="ex-rir" class="form-input">
+              <option value="0">0 — Al fallo</option>
+              <option value="1">1 — Casi fallo</option>
+              <option value="2" selected>2 — Duro</option>
+              <option value="3">3 — Moderado</option>
+              <option value="4">4 — Fácil</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">SERIES</label>
+            <div class="stepper">
+              <button class="step-btn" data-field="ex-sets" data-delta="-1">−</button>
+              <input type="number" id="ex-sets" value="3" min="1" class="form-input center" />
+              <button class="step-btn" data-field="ex-sets" data-delta="1">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <input type="text" id="ex-notes" placeholder="Notas (opcional)" class="form-input full" />
+        </div>
+        <button id="add-exercise-btn" class="primary-btn">REGISTRAR EJERCICIO</button>
+      </div>
+    </section>
+
+    <!-- ── HISTORIAL ── -->
+    <section id="view-history" class="view">
+      <div class="view-header">
+        <span class="view-title">HISTORIAL</span>
+      </div>
+
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="history-nutrition">NUTRICIÓN</button>
+        <button class="tab-btn" data-tab="history-workout">ENTRENO</button>
+        <button class="tab-btn" data-tab="history-progress">PROGRESO</button>
+      </div>
+
+      <!-- Historial nutrición -->
+      <div id="history-nutrition" class="tab-content active">
+        <div id="nutrition-history-list" class="history-list"></div>
+      </div>
+
+      <!-- Historial entrenamiento -->
+      <div id="history-workout" class="tab-content">
+        <div id="workout-history-list" class="history-list"></div>
+      </div>
+
+      <!-- Progreso por ejercicio -->
+      <div id="history-progress" class="tab-content">
+        <div class="form-row">
+          <select id="progress-exercise-select" class="form-input full">
+            <option value="">— SELECCIONAR EJERCICIO —</option>
+          </select>
+        </div>
+        <div id="progress-chart-container" style="display:none">
+          <canvas id="progress-chart" height="200"></canvas>
+        </div>
+        <div id="progress-table" class="log-list"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===== MODAL: Peso Matutino ===== -->
+  <div id="weight-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-title">PESO MATUTINO</div>
+      <input type="number" id="weight-input" placeholder="kg" step="0.1" class="form-input full center" />
+      <div class="modal-actions">
+        <button id="save-weight-btn" class="primary-btn">GUARDAR</button>
+        <button id="cancel-weight-btn" class="ghost-btn">CANCELAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TOAST ===== -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- ===== SCRIPTS ===== -->
+  <!-- Dexie.js (IndexedDB wrapper) -->
+  <script src="https://unpkg.com/dexie@3.2.4/dist/dexie.min.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- App modules -->
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+  <!-- Service Worker registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(console.error);
+    }
+  </script>
+</body>
+</html>
