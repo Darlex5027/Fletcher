@@ -22,15 +22,20 @@ db.version(1).stores({
 
 // ── Helpers de fecha ────────────────────────────────────────────────────────
 
-/** Retorna la fecha de hoy en formato YYYY-MM-DD */
+/** Retorna la fecha de hoy en formato YYYY-MM-DD usando hora LOCAL
+ *  .toISOString() usa UTC y puede devolver "ayer" en zonas UTC-X antes del mediodia */
 function todayStr() {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 /** Formatea un objeto Date a YYYY-MM-DD */
 function dateStr(d) {
   return d instanceof Date
-    ? d.toISOString().slice(0, 10)
+    ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`
     : String(d).slice(0, 10);
 }
 
@@ -107,7 +112,7 @@ async function addWorkoutLog(entry) {
     weight:       Number(entry.weight) || 0,
     reps:         Number(entry.reps)   || 0,
     sets:         Number(entry.sets)   || 1,
-    rir:          Number(entry.rir)    || 2,
+    rir:          entry.rir !== undefined && entry.rir !== '' ? Number(entry.rir) : 2,
     notes:        entry.notes         || '',
   });
 }

@@ -39,6 +39,9 @@ let progressChart = null;
 // ── PWA Install ─────────────────────────────────────────────────────────────
 let deferredInstallPrompt = null;
 
+// ── Estado de edición de ejercicio ──────────────────────────────────────────
+let editingWorkoutId = null; // null = modo creación, número = modo edición
+
 // ── INIT ────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
   initNav();
@@ -162,7 +165,7 @@ async function renderDashboard() {
     summaryEl.innerHTML = exList.map(ex => {
       const sets = workouts.filter(w => w.exercise === ex);
       const maxWeight = Math.max(...sets.map(s => s.weight));
-      return `<div>${ex} — ${sets.length}×${sets[0].reps} @ ${maxWeight}kg</div>`;
+      return `<div>${ex} — ${sets.length}×${sets[0].reps} @ ${maxWeight}${getWeightUnit()}</div>`;
     }).join('');
   }
 
@@ -402,6 +405,7 @@ async function renderFavorites() {
 async function renderWorkout(date) {
   const logs = await getWorkoutLogsByDate(date);
   const list = document.getElementById('workout-log-list');
+  const unit = getWeightUnit();
 
   if (logs.length === 0) {
     list.innerHTML = '<div class="log-item"><span class="muted">Sin ejercicios registrados</span></div>';
@@ -409,15 +413,18 @@ async function renderWorkout(date) {
   }
 
   list.innerHTML = logs.map(log => `
-    <div class="workout-log-item" data-id="${log.id}">
+    <div class="workout-log-item" data-id="${log.id}" style="cursor:pointer">
       <div style="display:flex; justify-content:space-between; align-items:flex-start">
         <div class="workout-item-name">${escHtml(log.exercise)}</div>
-        <button class="log-item-del" data-id="${log.id}" title="Eliminar">✕</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span style="font-size:0.6rem;letter-spacing:0.1em;color:var(--text-sub)">EDITAR</span>
+          <button class="log-item-del" data-id="${log.id}" title="Eliminar">✕</button>
+        </div>
       </div>
       <div class="workout-item-detail">
         <span>${log.sets} × ${log.reps} reps</span>
         <em> · </em>
-        <span>${log.weight} kg</span>
+        <span>${log.weight} ${unit}</span>
         <em> · </em>
         <span>RIR ${log.rir}</span>
         ${log.session_type ? `<em> · </em><span>${log.session_type}</span>` : ''}
@@ -425,20 +432,75 @@ async function renderWorkout(date) {
       </div>
     </div>`).join('');
 
+  // Eliminar
   list.querySelectorAll('.log-item-del').forEach(btn => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
       await deleteWorkoutLog(Number(btn.dataset.id));
       showToast('Ejercicio eliminado');
       renderWorkout(date);
       if (date === todayStr()) renderDashboard();
     });
   });
+
+  // Editar in-place: click en el item carga sus datos en el formulario
+  list.querySelectorAll('.workout-log-item').forEach(item => {
+    item.addEventListener('click', async (e) => {
+      if (e.target.classList.contains('log-item-del')) return;
+      const id  = Number(item.dataset.id);
+      const log = logs.find(l => l.id === id);
+      if (!log) return;
+
+      // Cargar valores en el formulario (sin cambiar posición del item en la lista)
+      document.getElementById('ex-name').value          = log.exercise;
+      document.getElementById('ex-weight').value        = log.weight;
+      document.getElementById('ex-reps').value          = log.reps;
+      document.getElementById('ex-sets').value          = log.sets;
+      document.getElementById('ex-rir').value           = log.rir;
+      document.getElementById('ex-notes').value         = log.notes || '';
+      document.getElementById('workout-session-type').value = log.session_type || '';
+
+      // Marcar el item como "en edición"
+      list.querySelectorAll('.workout-log-item').forEach(i => i.style.borderColor = '');
+      item.style.borderColor = 'var(--accent-hi)';
+
+      // Cambiar botón a "ACTUALIZAR" y guardar el id en edición
+      const addBtn = document.getElementById('add-exercise-btn');
+      addBtn.textContent    = 'ACTUALIZAR EJERCICIO';
+      addBtn.dataset.editId = id;
+
+      // Scroll al formulario
+      document.querySelector('#view-workout .form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+}
+
+/** Actualiza los labels de peso según la unidad seleccionada */
+function updateWeightLabel(unit) {
+  document.querySelectorAll('.weight-unit-label').forEach(el => {
+    el.textContent = `PESO (${unit})`;
+  });
+}
+
+function getWeightUnit() {
+  return localStorage.getItem('fletcher_weight_unit') || 'kg';
 }
 
 function initWorkoutForm() {
   const nameInput = document.getElementById('ex-name');
   const addBtn    = document.getElementById('add-exercise-btn');
   const sugsEl    = document.getElementById('ex-suggestions');
+
+  // Inicializar selector de unidades
+  const unitSelect = document.getElementById('weight-unit');
+  const savedUnit  = localStorage.getItem('fletcher_weight_unit') || 'kg';
+  unitSelect.value = savedUnit;
+  updateWeightLabel(savedUnit);
+
+  unitSelect.addEventListener('change', () => {
+    localStorage.setItem('fletcher_weight_unit', unitSelect.value);
+    updateWeightLabel(unitSelect.value);
+  });
 
   // Autocompletar ejercicios previos
   nameInput.addEventListener('input', async () => {
@@ -487,16 +549,32 @@ function initWorkoutForm() {
       weight: document.getElementById('ex-weight').value,
       reps:   document.getElementById('ex-reps').value,
       sets:   document.getElementById('ex-sets').value,
-      rir:    document.getElementById('ex-rir').value,
+      rir:    Number(document.getElementById('ex-rir').value),
       notes:  document.getElementById('ex-notes').value.trim(),
     };
 
-    await addWorkoutLog(entry);
-    // Guardar como ejercicio frecuente (autocompletar futuro)
-    await saveFavoriteExercise(exercise);
+    const editId = addBtn.dataset.editId ? Number(addBtn.dataset.editId) : null;
+
+    if (editId) {
+      // MODO EDICIÓN — actualizar registro existente sin cambiar su posición en la lista
+      await db.workout_logs.update(editId, {
+        session_type: entry.session_type,
+        exercise:     entry.exercise,
+        weight:       Number(entry.weight) || 0,
+        reps:         Number(entry.reps)   || 0,
+        sets:         Number(entry.sets)   || 1,
+        rir:          Number(entry.rir),
+        notes:        entry.notes,
+      });
+      showToast(`${exercise} actualizado`);
+    } else {
+      // MODO CREACIÓN — agregar nuevo registro
+      await addWorkoutLog(entry);
+      await saveFavoriteExercise(exercise);
+      showToast(`${exercise} registrado`);
+    }
 
     resetWorkoutForm();
-    showToast(`${exercise} registrado`);
     renderWorkout(date);
     if (date === todayStr()) renderDashboard();
   });
@@ -509,6 +587,12 @@ function resetWorkoutForm() {
   document.getElementById('ex-sets').value   = '3';
   document.getElementById('ex-rir').value    = '2';
   document.getElementById('ex-notes').value  = '';
+  // Resetear botón de modo edición → modo creación
+  const btn = document.getElementById('add-exercise-btn');
+  btn.textContent = 'REGISTRAR EJERCICIO';
+  delete btn.dataset.editId;
+  // Quitar highlight del item en edición
+  document.querySelectorAll('.workout-log-item').forEach(i => i.style.borderColor = '');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -583,7 +667,7 @@ async function renderWorkoutHistory() {
         <div class="workout-log-item" style="border-top:none">
           <div class="workout-item-name">${escHtml(ex.exercise)}</div>
           <div class="workout-item-detail">
-            ${ex.sets}×${ex.reps} @ ${ex.weight}kg — RIR ${ex.rir}
+            ${ex.sets}×${ex.reps} @ ${ex.weight}${getWeightUnit()} — RIR ${ex.rir}
             ${ex.notes ? `<em> | ${escHtml(ex.notes)}</em>` : ''}
           </div>
         </div>`).join('')}
@@ -685,7 +769,7 @@ async function renderProgressChart(exerciseName) {
     <div class="workout-log-item" style="${h === history[history.length-1] ? 'border-color:var(--accent)' : ''}">
       <div class="workout-item-detail" style="display:flex; justify-content:space-between">
         <span style="color:var(--text-dim)">${formatDateES(h.date)}</span>
-        <span class="mono">${h.sets}×${h.reps} @ <strong>${h.weight}kg</strong> — RIR ${h.rir}</span>
+        <span class="mono">${h.sets}×${h.reps} @ <strong>${h.weight}${getWeightUnit()}</strong> — RIR ${h.rir}</span>
       </div>
     </div>`).join('');
 }
